@@ -308,6 +308,13 @@ pub struct Settings {
     /// Shrink to a thin, click-through bar while a maximized window is
     /// under the notch (browser tabs stay clickable).
     pub make_room: bool,
+    /// Draw the closed notch without its black background, so a translucent
+    /// menu bar or wallpaper shows through. Content (clock, mascot, live
+    /// activity) still draws.
+    pub clear_idle: bool,
+    /// Hide the notch while the foreground window is maximized on its
+    /// monitor (e.g. a maximized video or document).
+    pub hide_maximized: bool,
     pub extra: BTreeMap<String, String>,
 }
 
@@ -352,6 +359,8 @@ impl Settings {
             clock12: kv.get("clock12").map_or(true, |v| v != "0"),
             copy_toast: kv.get("copy_toast").map_or(false, |v| v == "1"),
             make_room: kv.get("make_room").map_or(true, |v| v != "0"),
+            clear_idle: b("clear_idle", false),
+            hide_maximized: b("hide_maximized", false),
             extra: kv,
         }
     }
@@ -385,6 +394,8 @@ impl Settings {
         kv.insert("clock12".into(), (self.clock12 as u8).to_string());
         kv.insert("copy_toast".into(), (self.copy_toast as u8).to_string());
         kv.insert("make_room".into(), (self.make_room as u8).to_string());
+        kv.insert("clear_idle".into(), (self.clear_idle as u8).to_string());
+        kv.insert("hide_maximized".into(), (self.hide_maximized as u8).to_string());
         write("settings.txt", &write_kv(&kv));
     }
 }

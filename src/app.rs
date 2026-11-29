@@ -28,7 +28,7 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 
 /// Logical canvas (DIPs). The window is this big; transparent parts are click-through.
 const CANVAS_W: f32 = 780.0;
-const CANVAS_H: f32 = 360.0;
+const CANVAS_H: f32 = 420.0;
 const TAB_H: f32 = 30.0;
 /// Space between tab icons (tight: there are up to a dozen tabs).
 const TAB_GAP: f32 = 2.0;
@@ -42,7 +42,7 @@ const SETTINGS: usize = usize::MAX - 2;
 /// Tab bar id of the gear button (other tab ids are module indexes).
 const GEAR: u32 = 1000;
 /// Size of the settings panel content (DIPs).
-const SETTINGS_SIZE: (f32, f32) = (640.0, 286.0);
+const SETTINGS_SIZE: (f32, f32) = (640.0, 342.0);
 /// Welcome tour panel content size, its hits' module index and action ids.
 const ONBOARD_SIZE: (f32, f32) = (600.0, 214.0);
 const ONBOARD: usize = usize::MAX - 3;
@@ -111,6 +111,8 @@ const S_PANEL: u32 = 120; // + module index
 const S_CLOCK12: u32 = 110;
 const S_MAKE_ROOM: u32 = 111;
 const S_COPY_TOAST: u32 = 112;
+const S_CLEAR_IDLE: u32 = 114;
+const S_HIDE_MAX: u32 = 115;
 /// Hit id of a toast's body (clicking the toast itself, not a button).
 const TOAST_BODY: u32 = 999;
 
@@ -458,6 +460,8 @@ impl App {
     /// Size and position the window on the chosen edge/monitor. The window is
     /// clamped inside the monitor's work area; the notch itself can sit
     /// anywhere along the edge (`anchor` is its centre inside the canvas).
+    /// A top-edge notch hugs the physical screen edge, so a top app bar
+    /// (reserved work area) cannot push it down.
     fn place(&mut self) {
         unsafe {
             // Docked to the taskbar mascot: the taskbar's screen, bottom edge.
@@ -480,7 +484,7 @@ impl App {
                 Edge::Top | Edge::Bottom => {
                     let c = self.dock_x.unwrap_or(r.left + ((r.right - r.left) as f32 * pos) as i32);
                     let x = (c - pw / 2).clamp(r.left, (r.right - pw).max(r.left));
-                    let y = if self.edge() == Edge::Top { r.top } else { r.bottom - ph };
+                    let y = if self.edge() == Edge::Top { mi.rcMonitor.top } else { r.bottom - ph };
                     (x, y, c - x)
                 }
                 Edge::Left | Edge::Right => {
@@ -941,9 +945,11 @@ impl App {
     /// busy while the desktop itself has focus and for some ordinary
     /// windows, which made the notch vanish until the Start menu was opened.
     pub fn check_fullscreen(&mut self) {
-        let busy = !FORCE_VISIBLE.load(std::sync::atomic::Ordering::Relaxed) && unsafe {
-            matches!(SHQueryUserNotificationState(), Ok(QUNS_RUNNING_D3D_FULL_SCREEN) | Ok(QUNS_PRESENTATION_MODE)) || self.foreground_fullscreen()
-        };
+        let busy = !FORCE_VISIBLE.load(std::sync::atomic::Ordering::Relaxed)
+            && (unsafe {
+                matches!(SHQueryUserNotificationState(), Ok(QUNS_RUNNING_D3D_FULL_SCREEN) | Ok(QUNS_PRESENTATION_MODE))
+                    || self.foreground_fullscreen()
+            } || (self.settings.hide_maximized && !self.expanded && self.maximized_under()));
         if busy != self.hidden {
             dlog(format!("fullscreen {busy}"));
             self.hidden = busy;
@@ -954,6 +960,11 @@ impl App {
                 self.raise();
             }
             self.request_frame();
+        } else if !self.hidden {
+            // Other always-on-top windows (docks, menu bars, popups) can
+            // slip above the notch; put it back on every tick and
+            // foreground change.
+            self.raise();
         }
     }
 
@@ -1355,6 +1366,10 @@ impl App {
         // cross-fades; otherwise content fades in as the notch opens.
         let switching = mode == Mode::Expanded && t - self.switch_t < 0.4;
         let content_alpha = if switching { 1.0 } else { (1.0 - dist / 50.0).clamp(0.0, 1.0) };
+        let clear_idle = self.settings.clear_idle && mode == Mode::Collapsed;
+        // Alpha of ~1% is invisible but still catches the mouse (fully
+        // transparent layered-window pixels are click-through).
+        let bg = if clear_idle { col::NOTCH.with_a(0.012) } else { col::NOTCH };
 
         self.hits.clear();
         self.gfx.begin(self.scale);
@@ -1362,7 +1377,7 @@ impl App {
         let barless = matches!(self.look(), NotchStyle::Pill | NotchStyle::Hidden);
         if depth >= 0.5 {
             if let Some(geo) = self.gfx.notch_geometry(notch, rad, ear, edge) {
-                self.gfx.fill_geometry(&geo, col::NOTCH);
+                self.gfx.fill_geometry(&geo, bg);
                 self.gfx.push_layer(Some(&geo), content_alpha);
                 match mode {
                     Mode::Expanded if self.onboarding.is_some() => self.draw_onboarding(goal, t),
@@ -1755,6 +1770,8 @@ impl App {
             ui.toggle(right.cut_top(26.0, 2.0), "Volume overlay", st.volume_overlay, S_VOLUME, accent);
             ui.toggle(right.cut_top(26.0, 2.0), "12-hour clock", st.clock12, S_CLOCK12, accent);
             ui.toggle(right.cut_top(26.0, 2.0), "Slim down over maximized apps", st.make_room, S_MAKE_ROOM, accent);
+            ui.toggle(right.cut_top(26.0, 2.0), "Hide over maximized windows", st.hide_maximized, S_HIDE_MAX, accent);
+            ui.toggle(right.cut_top(26.0, 2.0), "See-through when closed", st.clear_idle, S_CLEAR_IDLE, accent);
             ui.toggle(right.cut_top(26.0, 8.0), "Check for updates automatically", st.update_check, S_UPDATE_AUTO, accent);
             let (a, b) = half(&mut right, 6.0);
             ui.button(a, if checking { "Checking..." } else { "Check for updates" }, S_UPDATES);
@@ -1845,6 +1862,8 @@ impl App {
                 self.settings.make_room = !self.settings.make_room;
                 self.sync_passthrough();
             }
+            S_CLEAR_IDLE => self.settings.clear_idle = !self.settings.clear_idle,
+            S_HIDE_MAX => self.settings.hide_maximized = !self.settings.hide_maximized,
             i if (S_PAGE..S_PAGE + 3).contains(&i) => self.settings_page = (i - S_PAGE) as u8,
             S_MASCOT_ALWAYS => self.settings.mascot_always = !self.settings.mascot_always,
             S_TASKBAR_PET => {
@@ -6128,6 +6147,8 @@ fn settings_tip(id: u32) -> &'static str {
         S_COPY_TOAST => "A small toast shows what you just copied (nothing is kept)",
         S_CLOCK12 => "4:20 PM instead of 16:20",
         S_MAKE_ROOM => "Over a maximized window the notch slims to a thin bar you can click through, so browser tabs stay reachable",
+        S_CLEAR_IDLE => "No black pill when the notch is closed: the clock, mascot or now playing floats over whatever is behind, like a glass menu bar",
+        S_HIDE_MAX => "The notch disappears while the front window is maximized on this screen (games, videos, documents); it comes back when you focus a window that is not maximized",
         S_CLIP_MODE => "Record copied text only",
         71 => "Record copied text and files",
         72 => "Record text, files and pictures",

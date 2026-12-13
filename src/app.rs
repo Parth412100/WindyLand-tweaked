@@ -29,6 +29,8 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 /// Logical canvas (DIPs). The window is this big; transparent parts are click-through.
 const CANVAS_W: f32 = 780.0;
 const CANVAS_H: f32 = 420.0;
+/// Dim over the blurred backdrop of the frosted open panel (0..1).
+const FROST_TINT: f32 = 0.35;
 const TAB_H: f32 = 30.0;
 /// Space between tab icons (tight: there are up to a dozen tabs).
 const TAB_GAP: f32 = 2.0;
@@ -113,6 +115,7 @@ const S_MAKE_ROOM: u32 = 111;
 const S_COPY_TOAST: u32 = 112;
 const S_CLEAR_IDLE: u32 = 114;
 const S_HIDE_MAX: u32 = 115;
+const S_FROST_OPEN: u32 = 116;
 /// Hit id of a toast's body (clicking the toast itself, not a button).
 const TOAST_BODY: u32 = 999;
 
@@ -281,6 +284,10 @@ pub struct App {
     /// Screen x of the taskbar mascot's centre while the notch lives above
     /// it (taskbar mode), else None.
     dock_x: Option<i32>,
+    /// Frosted backdrop for the open panel: (gfx generation, bitmap) and the
+    /// screen origin + scale it was captured at (None = not tried this open).
+    frost: Option<(u32, windows::Win32::Graphics::Direct2D::ID2D1Bitmap)>,
+    frost_src: Option<(i32, i32, f32)>,
 }
 
 thread_local! {
@@ -429,6 +436,8 @@ impl App {
                 deferred: Vec::new(),
                 pet: None,
                 dock_x: None,
+                frost: None,
+                frost_src: None,
             };
             app.place();
             sound::set(app.settings.sound);
@@ -1370,6 +1379,13 @@ impl App {
         // Alpha of ~1% is invisible but still catches the mouse (fully
         // transparent layered-window pixels are click-through).
         let bg = if clear_idle { col::NOTCH.with_a(0.012) } else { col::NOTCH };
+        // The frosted backdrop is dropped when the panel closes; the next
+        // open takes a fresh snapshot.
+        let frost_on = self.settings.frost_open && mode == Mode::Expanded;
+        if !frost_on {
+            self.frost = None;
+            self.frost_src = None;
+        }
 
         self.hits.clear();
         self.gfx.begin(self.scale);
@@ -1377,7 +1393,20 @@ impl App {
         let barless = matches!(self.look(), NotchStyle::Pill | NotchStyle::Hidden);
         if depth >= 0.5 {
             if let Some(geo) = self.gfx.notch_geometry(notch, rad, ear, edge) {
-                self.gfx.fill_geometry(&geo, bg);
+                let mut frosted = false;
+                if frost_on {
+                    self.ensure_frost(goal);
+                    if let Some((gen, bmp)) = &self.frost {
+                        if *gen == self.gfx.gen {
+                            self.gfx.image_geometry(bmp, goal, &geo);
+                            self.gfx.fill_geometry(&geo, col::NOTCH.with_a(FROST_TINT));
+                            frosted = true;
+                        }
+                    }
+                }
+                if !frosted {
+                    self.gfx.fill_geometry(&geo, bg);
+                }
                 self.gfx.push_layer(Some(&geo), content_alpha);
                 match mode {
                     Mode::Expanded if self.onboarding.is_some() => self.draw_onboarding(goal, t),
@@ -1404,6 +1433,29 @@ impl App {
             self.draw_tooltip(t);
         }
         self.gfx.end_and_present(self.hwnd, self.origin.0, self.origin.1);
+    }
+
+    /// Capture and blur the screen behind the open panel once per open.
+    fn ensure_frost(&mut self, goal: Rect) {
+        // A recreated render target invalidates the bitmap; capture again.
+        if self.frost.as_ref().map_or(false, |(gen, _)| *gen != self.gfx.gen) {
+            self.frost = None;
+            self.frost_src = None;
+        }
+        let key = (self.origin.0, self.origin.1, self.scale);
+        if self.frost_src == Some(key) {
+            return;
+        }
+        self.frost_src = Some(key);
+        let x = self.origin.0 + (goal.x * self.scale).round() as i32;
+        let y = self.origin.1 + (goal.y * self.scale).round() as i32;
+        let w = (goal.w * self.scale).round() as i32;
+        let h = (goal.h * self.scale).round() as i32;
+        let Some(snap) = crate::frost::capture(x, y, w, h) else { return };
+        let small = crate::frost::blurred(&snap, self.scale);
+        if let Some(bmp) = self.gfx.make_bitmap(small.w as u32, small.h as u32, &small.px) {
+            self.frost = Some((self.gfx.gen, bmp));
+        }
     }
 
     /// Tooltip for the hit under the mouse after it has rested there for a
@@ -1766,17 +1818,18 @@ impl App {
             (c[0], c[1])
         };
         if page == 0 {
-            ui.toggle(right.cut_top(26.0, 2.0), "Start with Windows", startup, S_STARTUP, accent);
-            ui.toggle(right.cut_top(26.0, 2.0), "Volume overlay", st.volume_overlay, S_VOLUME, accent);
-            ui.toggle(right.cut_top(26.0, 2.0), "12-hour clock", st.clock12, S_CLOCK12, accent);
-            ui.toggle(right.cut_top(26.0, 2.0), "Slim down over maximized apps", st.make_room, S_MAKE_ROOM, accent);
-            ui.toggle(right.cut_top(26.0, 2.0), "Hide over maximized windows", st.hide_maximized, S_HIDE_MAX, accent);
-            ui.toggle(right.cut_top(26.0, 2.0), "See-through when closed", st.clear_idle, S_CLEAR_IDLE, accent);
-            ui.toggle(right.cut_top(26.0, 8.0), "Check for updates automatically", st.update_check, S_UPDATE_AUTO, accent);
-            let (a, b) = half(&mut right, 6.0);
+            ui.toggle(right.cut_top(24.0, 2.0), "Start with Windows", startup, S_STARTUP, accent);
+            ui.toggle(right.cut_top(24.0, 2.0), "Volume overlay", st.volume_overlay, S_VOLUME, accent);
+            ui.toggle(right.cut_top(24.0, 2.0), "12-hour clock", st.clock12, S_CLOCK12, accent);
+            ui.toggle(right.cut_top(24.0, 2.0), "Slim down over maximized apps", st.make_room, S_MAKE_ROOM, accent);
+            ui.toggle(right.cut_top(24.0, 2.0), "Hide over maximized windows", st.hide_maximized, S_HIDE_MAX, accent);
+            ui.toggle(right.cut_top(24.0, 2.0), "See-through when closed", st.clear_idle, S_CLEAR_IDLE, accent);
+            ui.toggle(right.cut_top(24.0, 2.0), "Frosted when open", st.frost_open, S_FROST_OPEN, accent);
+            ui.toggle(right.cut_top(24.0, 2.0), "Check for updates automatically", st.update_check, S_UPDATE_AUTO, accent);
+            let (a, b) = half(&mut right, 4.0);
             ui.button(a, if checking { "Checking..." } else { "Check for updates" }, S_UPDATES);
             ui.button(b, "Open data folder", S_DATA);
-            let (a, b) = half(&mut right, 6.0);
+            let (a, b) = half(&mut right, 4.0);
             ui.button(a, "GitHub page", S_GITHUB);
             ui.button(b, "Privacy policy", S_POLICY);
             let (a, _) = half(&mut right, 6.0);
@@ -1864,6 +1917,7 @@ impl App {
             }
             S_CLEAR_IDLE => self.settings.clear_idle = !self.settings.clear_idle,
             S_HIDE_MAX => self.settings.hide_maximized = !self.settings.hide_maximized,
+            S_FROST_OPEN => self.settings.frost_open = !self.settings.frost_open,
             i if (S_PAGE..S_PAGE + 3).contains(&i) => self.settings_page = (i - S_PAGE) as u8,
             S_MASCOT_ALWAYS => self.settings.mascot_always = !self.settings.mascot_always,
             S_TASKBAR_PET => {
@@ -3829,7 +3883,7 @@ pub fn selftest() -> String {
                     tight.push(s);
                 }
             }
-            for s in ["Start with Windows", "Volume overlay", "Check for updates automatically", "Mic & camera dots", "Record what I copy", "Show them in the notch", "Include message text", "12-hour clock", "Slim down over maximized apps", "Show what I copy"] {
+            for s in ["Start with Windows", "Volume overlay", "Check for updates automatically", "Mic & camera dots", "Record what I copy", "Show them in the notch", "Include message text", "12-hour clock", "Slim down over maximized apps", "Show what I copy", "Frosted when open"] {
                 if a.gfx.measure(s, 12.5, Weight::Regular) > right_w - 16.0 - 42.0 {
                     tight.push(s);
                 }
@@ -4290,6 +4344,31 @@ pub fn selftest() -> String {
             H12.store(before, o);
             a.settings.save();
             out += &format!("{:<4} Settings > General: 12-hour clock switch applies at once and saves\n", if off && on { "OK" } else { "FAIL" });
+        }
+        // Frosted open panel: the switch flips the setting and saves it.
+        {
+            let before = a.settings.frost_open;
+            a.settings_action(S_FROST_OPEN);
+            let want = if before { 0 } else { 1 };
+            let flipped = a.settings.frost_open != before && crate::store::read("settings.txt").contains(&format!("frost_open={want}"));
+            a.settings_action(S_FROST_OPEN);
+            let back = a.settings.frost_open == before;
+            out += &format!("{:<4} Settings > General: frosted open panel switch applies at once and saves\n", if flipped && back { "OK" } else { "FAIL" });
+        }
+        // Frosted open panel: a real open frame captures, blurs and draws the
+        // backdrop (or falls back to opaque) without crashing, and drops the
+        // snapshot again when the panel closes.
+        {
+            a.settings.frost_open = true;
+            a.expanded = true;
+            a.frame();
+            let drew = a.frost.is_some();
+            a.expanded = false;
+            a.frame();
+            let dropped = a.frost.is_none() && a.frost_src.is_none();
+            a.settings.frost_open = false;
+            a.settings.save();
+            out += &format!("{:<4} frosted open panel renders and drops its snapshot when closed (captured: {drew})\n", if dropped { "OK" } else { "FAIL" });
         }
         // Make room: over a maximized window the Full notch becomes a thin
         // click-through bar; resting on it opens the notch.
@@ -6148,6 +6227,7 @@ fn settings_tip(id: u32) -> &'static str {
         S_CLOCK12 => "4:20 PM instead of 16:20",
         S_MAKE_ROOM => "Over a maximized window the notch slims to a thin bar you can click through, so browser tabs stay reachable",
         S_CLEAR_IDLE => "No black pill when the notch is closed: the clock, mascot or now playing floats over whatever is behind, like a glass menu bar",
+        S_FROST_OPEN => "Blur and dim what is behind the open panel, like frosted glass, instead of the solid black backdrop; taken fresh each time the notch opens",
         S_HIDE_MAX => "The notch disappears while the front window is maximized on this screen (games, videos, documents); it comes back when you focus a window that is not maximized",
         S_CLIP_MODE => "Record copied text only",
         71 => "Record copied text and files",

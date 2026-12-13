@@ -315,6 +315,9 @@ pub struct Settings {
     /// Hide the notch while the foreground window is maximized on its
     /// monitor (e.g. a maximized video or document).
     pub hide_maximized: bool,
+    /// Frosted glass behind the open (hover) panel: a blurred, dimmed
+    /// snapshot of what is behind it. Off = the solid black panel.
+    pub frost_open: bool,
     pub extra: BTreeMap<String, String>,
 }
 
@@ -361,6 +364,7 @@ impl Settings {
             make_room: kv.get("make_room").map_or(true, |v| v != "0"),
             clear_idle: b("clear_idle", false),
             hide_maximized: b("hide_maximized", false),
+            frost_open: b("frost_open", false),
             extra: kv,
         }
     }
@@ -396,6 +400,7 @@ impl Settings {
         kv.insert("make_room".into(), (self.make_room as u8).to_string());
         kv.insert("clear_idle".into(), (self.clear_idle as u8).to_string());
         kv.insert("hide_maximized".into(), (self.hide_maximized as u8).to_string());
+        kv.insert("frost_open".into(), (self.frost_open as u8).to_string());
         write("settings.txt", &write_kv(&kv));
     }
 }

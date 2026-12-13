@@ -15,6 +15,7 @@
 
 mod app;
 mod dragdrop;
+mod frost;
 mod gfx;
 mod http;
 mod mascot;

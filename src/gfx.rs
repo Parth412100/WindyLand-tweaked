@@ -794,6 +794,25 @@ impl Gfx {
             self.rt.FillRoundedRectangle(&rr, &brush);
         }
     }
+
+    /// Draw a bitmap stretched into `r`, clipped to the notch silhouette.
+    pub fn image_geometry(&mut self, bmp: &ID2D1Bitmap, r: Rect, geo: &ID2D1PathGeometry) {
+        unsafe {
+            let sz = bmp.GetSize();
+            if sz.width <= 0.0 || sz.height <= 0.0 {
+                return;
+            }
+            let Ok(brush) = self.rt.CreateBitmapBrush(bmp, None, None) else { return };
+            let sx = r.w / sz.width;
+            let sy = r.h / sz.height;
+            let m = Matrix3x2 { M11: sx, M12: 0.0, M21: 0.0, M22: sy, M31: r.x, M32: r.y };
+            brush.SetTransform(&m);
+            brush.SetOpacity(1.0);
+            self.push_layer(Some(geo), 1.0);
+            self.rt.FillRectangle(&r.d2d(), &brush);
+            self.pop_layer();
+        }
+    }
 }
 
 impl Drop for Gfx {

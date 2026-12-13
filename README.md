@@ -73,6 +73,41 @@ Windows versions it can't be turned back on without resetting Windows. The
 blue "Windows protected your PC" screen is different: click **More info** >
 **Run anyway**.
 
+## This fork
+
+Parth412100's personal build of 0.1.23 adds a few options:
+
+- **See-through when closed** — no black pill; the clock, mascot and live
+  activity float over the wallpaper or menu bar.
+- **Frosted when open** — the expanded panel gets a blurred, dimmed snapshot
+  of what is behind it, like a glass clipboard panel.
+- **Hide over maximized windows** and a **top-edge notch** that hugs the
+  physical screen edge, above docks and menu bars.
+- The one-line install below sets `clear_idle=1` and `update_check=0` so stock
+  auto-updates cannot replace the tweaks (change it in Settings > General).
+
+Install from
+[Releases](https://github.com/Parth412100/WindyLand-tweaked/releases)
+(`WindyLandSetup-0.1.23.exe`), or run this in PowerShell (close WindyLand
+first if it is already running):
+
+```powershell
+$d="$env:LOCALAPPDATA\Programs\WindyLand";$s="$env:APPDATA\WindyLand\settings.txt";New-Item -ItemType Directory -Force $d,(Split-Path $s)|Out-Null;Invoke-WebRequest "https://github.com/Parth412100/WindyLand-tweaked/releases/latest/download/windyland.exe" -OutFile "$d\windyland.exe";$c=@(if(Test-Path $s){Get-Content $s}else{@()});$c=$c -notmatch '^(clear_idle|update_check)=';$c+='clear_idle=1','update_check=0';Set-Content $s $c;Start-Process "$d\windyland.exe"
+```
+
+Uninstall: right-click the notch or the tray icon > **Uninstall WindyLand**,
+or run:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\WindyLand\windyland.exe" --uninstall
+```
+
+That closes the app, disconnects the Hermes / Claude Code / Codex hooks,
+removes it from Windows startup, asks whether to delete your data, then
+removes the files (through the installer's uninstaller when there is one).
+Add `--keep-data` to keep settings and history without the prompt, or use
+Add/Remove Programs when it was installed with the setup exe.
+
 ## Build
 
 Needs Rust (stable, GNU or MSVC toolchain).

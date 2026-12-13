@@ -75,6 +75,28 @@ pub fn capture(x: i32, y: i32, w: i32, h: i32) -> Option<Snapshot> {
     }
 }
 
+/// Debug helper (WINDYLAND_FROST_DUMP): write the blurred grab as a 32-bit
+/// top-down BMP so the capture output can be eyeballed.
+pub fn dump_bmp(path: &str, snap: &Snapshot) {
+    let row = (snap.w * 4) as u32;
+    let size = 54 + row * snap.h as u32;
+    let mut f = Vec::with_capacity(size as usize);
+    f.extend_from_slice(b"BM");
+    f.extend_from_slice(&size.to_le_bytes());
+    f.extend_from_slice(&[0, 0, 0, 0]);
+    f.extend_from_slice(&54u32.to_le_bytes());
+    f.extend_from_slice(&40u32.to_le_bytes());
+    f.extend_from_slice(&(snap.w as i32).to_le_bytes());
+    f.extend_from_slice(&(-(snap.h as i32)).to_le_bytes());
+    f.extend_from_slice(&1u16.to_le_bytes());
+    f.extend_from_slice(&32u16.to_le_bytes());
+    f.extend_from_slice(&0u32.to_le_bytes());
+    f.extend_from_slice(&(row * snap.h as u32).to_le_bytes());
+    f.extend_from_slice(&[0u8; 16]);
+    f.extend_from_slice(&snap.px);
+    let _ = std::fs::write(path, f);
+}
+
 /// Half-size box downsample, then a two-pass box blur. `scale` is the window
 /// DPI factor, so the blur stays ~14 DIP across displays.
 pub fn blurred(snap: &Snapshot, scale: f32) -> Snapshot {
@@ -112,7 +134,7 @@ pub fn blurred(snap: &Snapshot, scale: f32) -> Snapshot {
     for p in out.px.chunks_exact_mut(4) {
         let l = (p[2] as u32 * 299 + p[1] as u32 * 587 + p[0] as u32 * 114) / 1000;
         for c in 0..3 {
-            let v = l as i32 + (p[c] as i32 - l as i32) * 5 / 4;
+            let v = l as i32 + (p[c] as i32 - l as i32) * 3 / 2;
             p[c] = v.clamp(0, 255) as u8;
         }
     }

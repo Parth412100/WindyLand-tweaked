@@ -617,6 +617,39 @@ impl Gfx {
         unsafe { self.rt.FillGeometry(geo, &self.brush, None) }
     }
 
+    /// Exclude/include this window in screen capture. While excluded, screen
+    /// grabs (including our own frost capture) see what is behind the window.
+    pub fn set_capture_excluded(&self, hwnd: HWND, on: bool) -> bool {
+        let a = if on { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
+        unsafe { SetWindowDisplayAffinity(hwnd, a).is_ok() }
+    }
+
+    /// Fill `geo` with a vertical linear gradient between `y0` and `y1`
+    /// (stops are (position 0..1, colour)).
+    pub fn fill_geometry_grad(&mut self, geo: &ID2D1PathGeometry, y0: f32, y1: f32, stops: &[(f32, Color)]) {
+        unsafe {
+            let gstops: Vec<D2D1_GRADIENT_STOP> = stops
+                .iter()
+                .map(|&(p, c)| D2D1_GRADIENT_STOP { position: p, color: d2c(c, self.alpha) })
+                .collect();
+            let Ok(coll) = self.rt.CreateGradientStopCollection(&gstops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP) else {
+                return;
+            };
+            let props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                startPoint: D2D_POINT_2F { x: 0.0, y: y0 },
+                endPoint: D2D_POINT_2F { x: 0.0, y: y1 },
+            };
+            let Ok(brush) = self.rt.CreateLinearGradientBrush(&props, None, &coll) else { return };
+            self.rt.FillGeometry(geo, &brush, None);
+        }
+    }
+
+    /// Stroke the outline of `geo`.
+    pub fn stroke_geometry(&mut self, geo: &ID2D1PathGeometry, c: Color, w: f32) {
+        self.set(c);
+        unsafe { self.rt.DrawGeometry(geo, &self.brush, w, None) }
+    }
+
     /// Clip subsequent drawing to `geo` and fade it by `opacity`.
     pub fn push_layer(&mut self, geo: Option<&ID2D1PathGeometry>, opacity: f32) {
         unsafe {

@@ -3,8 +3,8 @@ name = "windyland"
 version = "0.1.23"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/shabab239/WindyLand"
-authors = ["Shabab"]
+repository = "https://github.com/Parth412100/WindyLand-tweaked"
+authors = ["Shabab", "Parth412100"]
 description = "A living notch for Windows: music, lyrics, focus timer, water reminder, to-do, file shelf and clipboard history."
 
 [[bin]]

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.23 tweaks (Parth412100 fork)
+
+- Live liquid glass behind the open panel: a blurred, colour-boosted grab of
+  the screen behind it, refreshed about 12 times a second so video keeps
+  moving under the glass. Gradient tint (deeper at the tab strip and bottom
+  edge), specular sheen along the top, 1 px rim light, 1.5x saturation on the
+  grab. Settings > General > **Frosted when open**. While the panel is open
+  the window is excluded from screen capture so the grab can see through it;
+  screenshots show the panel again as soon as it closes.
+- See-through closed notch: no black pill; the clock, mascot and activity
+  float over the wallpaper or menu bar.
+- Hide over maximized windows; top-edge notch hugs the physical screen edge,
+  above docks and menu bars.
+- Fork installer (Inno Setup): publisher and links point at the fork, the
+  automatic-updates task starts unticked so a stock update cannot replace the
+  tweaked build.
+- README images regenerated from the tweaked build; guide documents the new
+  Settings > General toggles.
+
 ## 0.1.23
 
 - Music visualizer (#8): under the player, bars move with the music in the

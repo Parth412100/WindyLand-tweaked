@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/images/hero.png" alt="WindyLand" width="100%"></p>
 
-<p align="center"><a href="https://shabab239.github.io/WindyLand/"><b>Download for Windows</b></a> · <a href="https://shabab239.github.io/WindyLand/">Website</a> · <a href="docs/USER_GUIDE.md">User guide</a></p>
+<p align="center"><a href="https://github.com/Parth412100/WindyLand-tweaked/releases/latest"><b>Download for Windows</b></a> · <a href="https://shabab239.github.io/WindyLand/">Website</a> · <a href="docs/USER_GUIDE.md">User guide</a></p>
 
 # WindyLand
 
@@ -57,8 +57,9 @@ on. See the [privacy policy](PRIVACY.md).
 ## Install
 
 Download `WindyLandSetup-<version>.exe` from the
-[website](https://shabab239.github.io/WindyLand/) or
-[Releases](https://github.com/shabab239/WindyLand/releases) and run it. It
+[website](https://shabab239.github.io/WindyLand/) (original project) or the
+fork's [Releases](https://github.com/Parth412100/WindyLand-tweaked/releases)
+for the tweaked build, and run it. It
 installs per user, no admin rights needed. A short welcome tour lets you pick
 the look, and later versions install with one click from the notch.
 
@@ -79,8 +80,13 @@ Parth412100's personal build of 0.1.23 adds a few options:
 
 - **See-through when closed** — no black pill; the clock, mascot and live
   activity float over the wallpaper or menu bar.
-- **Frosted when open** — the expanded panel gets a blurred, dimmed snapshot
-  of what is behind it, like a glass clipboard panel.
+- **Live liquid glass when open** — the expanded panel gets a see-through
+  liquid-glass backdrop: a blurred, colour-boosted grab of whatever is behind
+  it that keeps up with video in real time (~12 fps), with a gradient tint,
+  specular top sheen and a 1 px rim light, like iOS 26. Toggle it in
+  Settings > General > **Frosted when open**. While the panel is open it is
+  excluded from screen capture (that is how it can see the video behind);
+  it shows up in screenshots again as soon as it closes.
 - **Hide over maximized windows** and a **top-edge notch** that hugs the
   physical screen edge, above docks and menu bars.
 - The one-line install below sets `clear_idle=1` and `update_check=0` so stock

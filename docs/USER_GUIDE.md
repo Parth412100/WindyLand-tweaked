@@ -282,8 +282,11 @@ Open Settings with the **gear** at the end of the tab bar, a plain **right-click
 | Volume overlay | Show volume changes |
 | 12-hour clock | 4:20 PM (the default) or 16:20, everywhere in WindyLand |
 | Slim down over maximized apps | A thin, click-through bar while a maximized window is under the notch (on by default) |
+| Hide over maximized windows | Hide the notch completely while a maximized app is in front |
+| See-through when closed | No black pill; the clock, mascot and activity float over the wallpaper or menu bar |
+| Frosted when open | Live liquid glass behind the open panel: a blurred grab of what is behind, following video in real time, with a gradient tint, top sheen and rim light (off by default) |
 | Check for updates | Looks for a newer version now |
-| Check for updates automatically | Asks GitHub for the latest version about twice a day. On by default; also offered by the installer |
+| Check for updates automatically | Asks GitHub for the latest version about twice a day. On by default; the installer offers it (unticked in this fork) |
 | Open data folder | Opens `%APPDATA%\WindyLand` |
 | GitHub page / Privacy policy / Quit WindyLand | The privacy policy is [PRIVACY.md](../PRIVACY.md) |
 | **Privacy** page: Windows notifications | Show them in the notch, include message text, Windows banners, unmute apps |

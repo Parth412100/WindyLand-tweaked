@@ -13,11 +13,11 @@ AppId={{B064C2A6-7D1A-453A-AF15-9B046EEAE6A1}
 AppName=WindyLand
 AppVersion={#AppVersion}
 AppVerName=WindyLand {#AppVersion}
-AppPublisher=Shabab
-AppPublisherURL=https://github.com/shabab239/WindyLand
-AppSupportURL=https://github.com/shabab239/WindyLand/issues
-AppUpdatesURL=https://github.com/shabab239/WindyLand/releases
-AppCopyright=Copyright (C) 2026 Shabab
+AppPublisher=Parth412100 (WindyLand by Shabab)
+AppPublisherURL=https://github.com/Parth412100/WindyLand-tweaked
+AppSupportURL=https://github.com/Parth412100/WindyLand-tweaked/issues
+AppUpdatesURL=https://github.com/Parth412100/WindyLand-tweaked/releases
+AppCopyright=Copyright (C) 2026 Shabab. MIT License. Tweaked build by Parth412100.
 AppMutex=WindyLand.SingleInstance
 CloseApplications=yes
 DefaultDirName={autopf}\WindyLand
@@ -37,12 +37,12 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 InfoBeforeFile=privacy.txt
-VersionInfoCompany=Shabab
+VersionInfoCompany=Parth412100
 VersionInfoDescription=WindyLand Setup
 VersionInfoProductName=WindyLand
 VersionInfoProductVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
-VersionInfoCopyright=Copyright (C) 2026 Shabab
+VersionInfoCopyright=Copyright (C) 2026 Shabab. MIT License. Tweaked build by Parth412100.
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -55,7 +55,7 @@ en.UpdatesTask=Check for updates automatically (asks GitHub for the latest versi
 [Tasks]
 Name: "startup"; Description: "{cm:StartupTask}"
 Name: "desktop"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
-Name: "updates"; Description: "{cm:UpdatesTask}"
+Name: "updates"; Description: "{cm:UpdatesTask}"; Flags: unchecked
 
 [Files]
 Source: "..\target\release\windyland.exe"; DestDir: "{app}"; Flags: ignoreversion

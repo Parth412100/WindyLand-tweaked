@@ -94,11 +94,11 @@ public static class VersionStamp {
 }
 "@
 $strings = New-Object 'System.Collections.Generic.Dictionary[string,string]'
-$strings['CompanyName'] = 'Shabab'
+$strings['CompanyName'] = 'Parth412100'
 $strings['FileDescription'] = 'WindyLand'
 $strings['FileVersion'] = $version
 $strings['InternalName'] = 'windyland'
-$strings['LegalCopyright'] = 'Copyright (C) 2026 Shabab. MIT License.'
+$strings['LegalCopyright'] = 'Copyright (C) 2026 Shabab. MIT License. Tweaked build by Parth412100.'
 $strings['OriginalFilename'] = 'windyland.exe'
 $strings['ProductName'] = 'WindyLand'
 $strings['ProductVersion'] = $version
